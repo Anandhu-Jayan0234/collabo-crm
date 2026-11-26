@@ -55,14 +55,31 @@ export function App() {
   const fetchOrders = useCallback(async () => {
     setIsLoadingOrders(true);
     try {
+      // Convert local date inputs (YYYY-MM-DD) into full UTC ISO boundaries matching the user's local timezone
+      let startIso: string | undefined;
+      let endIso: string | undefined;
+
+      if (startDate) {
+        const d = new Date(`${startDate}T00:00:00`);
+        if (!isNaN(d.getTime())) {
+          startIso = d.toISOString();
+        }
+      }
+      if (endDate) {
+        const d = new Date(`${endDate}T23:59:59.999`);
+        if (!isNaN(d.getTime())) {
+          endIso = d.toISOString();
+        }
+      }
+
       const res = await ordersApi.getOrders({
         page,
         limit,
         search: search.trim() || undefined,
         financialStatus: financialStatus !== 'ALL' ? financialStatus : undefined,
         fulfillmentStatus: fulfillmentStatus !== 'ALL' ? fulfillmentStatus : undefined,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
+        startDate: startIso,
+        endDate: endIso,
         sortBy,
         sortOrder,
       });

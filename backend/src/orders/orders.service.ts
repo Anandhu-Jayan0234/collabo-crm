@@ -67,7 +67,9 @@ export class OrdersService implements OnModuleInit {
       }
       if (query.endDate) {
         const end = new Date(query.endDate);
-        end.setHours(23, 59, 59, 999);
+        if (!query.endDate.includes('T')) {
+          end.setUTCHours(23, 59, 59, 999);
+        }
         where.processedAt.lte = end;
       }
     }
