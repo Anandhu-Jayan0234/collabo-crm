@@ -1,0 +1,140 @@
+// Prisma schema for Mini Order Management CRM
+// Documentation: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Store {
+  id            String         @id @default(uuid())
+  shopDomain    String         @unique // e.g. mystore.myshopify.com
+  shopName      String?
+  accessToken   String         // Stored server-side securely
+  currency      String         @default("INR")
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  orders        Order[]
+  customers     Customer[]
+  webhookEvents WebhookEvent[]
+
+  @@map("stores")
+}
+
+model Customer {
+  id                String   @id @default(uuid())
+  storeId           String
+  shopifyCustomerId String?  // ID from Shopify
+  email             String?
+  firstName         String?
+  lastName          String?
+  phone             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  store  Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@unique([storeId, shopifyCustomerId])
+  @@index([email])
+  @@index([storeId])
+  @@map("customers")
+}
+
+model Order {
+  id                String      @id @default(uuid())
+  storeId           String
+  shopifyOrderId    String      @unique // Shopify Admin API Order ID
+  orderNumber       String      // e.g. "1001" or "#1001"
+  shopifyOrderName  String?     // Formatted display name e.g. "#1001"
+  email             String?
+  financialStatus   String      @default("PENDING") // PAID, PENDING, REFUNDED, PARTIALLY_PAID, VOIDED
+  fulfillmentStatus String?     // FULFILLED, UNFULFILLED, PARTIAL, RESTOCKED
+  currency          String      @default("INR")
+  subtotalPrice     Decimal     @default(0) @db.Decimal(12, 2)
+  totalTax          Decimal     @default(0) @db.Decimal(12, 2)
+  totalShipping     Decimal     @default(0) @db.Decimal(12, 2)
+  totalDiscounts    Decimal     @default(0) @db.Decimal(12, 2)
+  totalPrice        Decimal     @db.Decimal(12, 2)
+  customerId        String?
+  source            String      @default("SHOPIFY") // "SHOPIFY", "CRM_CREATED"
+  processedAt       DateTime?   // Shopify order timestamp
+  cancelledAt       DateTime?
+  rawPayload        Json?       // Stores latest webhook/API response snapshot
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  store    Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customer Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items    OrderItem[]
+
+  @@index([storeId, processedAt])
+  @@index([storeId, totalPrice])
+  @@index([storeId, financialStatus])
+  @@index([storeId, fulfillmentStatus])
+  @@index([orderNumber])
+  @@index([shopifyOrderId])
+  @@index([customerId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String   @id @default(uuid())
+  orderId           String
+  shopifyLineItemId String?
+  shopifyProductId  String?
+  shopifyVariantId  String?
+  title             String
+  variantTitle      String?
+  sku               String?
+  quantity          Int      @default(1)
+  price             Decimal  @db.Decimal(12, 2)
+  totalDiscount     Decimal  @default(0) @db.Decimal(12, 2)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([sku])
+  @@map("order_items")
+}
+
+model WebhookEvent {
+  id               String    @id @default(uuid())
+  storeId          String?
+  shopifyWebhookId String?   // X-Shopify-Webhook-Id header
+  topic            String    // orders/create, orders/updated, etc.
+  payloadHash      String    // SHA-256 hash of payload body for deduplication
+  status           String    @default("PENDING") // PENDING, PROCESSED, DUPLICATE, FAILED
+  errorMessage     String?
+  rawPayload       Json?
+  receivedAt       DateTime  @default(now())
+  processedAt      DateTime?
+
+  store Store? @relation(fields: [storeId], references: [id], onDelete: SetNull)
+
+  @@unique([shopifyWebhookId, topic])
+  @@index([payloadHash])
+  @@index([topic])
+  @@index([status])
+  @@index([receivedAt])
+  @@map("webhook_events")
+}
