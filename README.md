@@ -1,21 +1,38 @@
 # Mini Order Management CRM
 
-A production-grade **Mini Order Management CRM** integrating with the **Shopify Admin API**, featuring server-side search, filtering, pagination, order creation, and robust HMAC-verified idempotent webhook synchronization.
+A production-grade **Mini Order Management CRM** integrating with the **Shopify Admin API**, featuring server-side search, filtering, pagination, order creation, live fulfillment & payment status updates, and HMAC-verified idempotent webhook synchronization.
 
 Built for the **Collabo Digital Network Engineering Developer Interview Assignment**.
 
 ---
 
+## 🚀 Live Demo & Deployment Links
+
+| Resource | URL | Description |
+| :--- | :--- | :--- |
+| **Live Frontend App** | [https://collabo-crm-frontend.onrender.com](https://collabo-crm-frontend.onrender.com) | Responsive React SPA deployed on Render |
+| **Live Backend API** | [https://collabo-crm.onrender.com](https://collabo-crm.onrender.com) | NestJS REST API engine |
+| **API Health & Base** | `https://collabo-crm.onrender.com/api` | API root endpoint |
+| **Shopify Webhook URL** | `https://collabo-crm.onrender.com/webhooks/shopify` | HMAC-SHA256 verified webhook endpoint |
+
+### 🔑 Demo Login Credentials
+- **Email**: `admin@collabo.crm`
+- **Password**: `Password123!`
+- *(Or click **"Autofill Demo Admin Credentials"** on the login modal)*
+
+---
+
 ## 🌟 Technology Stack
 
-| Layer | Technology |
-| :--- | :--- |
-| **Backend** | NestJS (Node.js / TypeScript) |
-| **Frontend** | React.js (Vite / TypeScript / Tailwind CSS) |
-| **Database** | PostgreSQL |
-| **ORM** | Prisma |
-| **Integration** | Shopify Admin REST API (`2024-01`) |
-| **Authentication** | JWT & Bcrypt |
+| Layer | Technology | Description |
+| :--- | :--- | :--- |
+| **Backend** | NestJS (Node.js / TypeScript) | Modular architecture with strict controllers, services, and DTOs |
+| **Frontend** | React.js (Vite / TypeScript / Tailwind CSS) | Responsive SPA with server-side pagination, sorting, and modal workflows |
+| **Database** | PostgreSQL (Neon Serverless PostgreSQL) | Relational database with foreign key cascades, compound unique keys, and indexes |
+| **ORM** | Prisma | Schema migrations, transactions, and type-safe database queries |
+| **Integration** | Shopify Admin REST API (`2024-01`) | Order import, order creation, and fulfillment management |
+| **Authentication** | JWT & Bcrypt | Secure password hashing, route guards, and Bearer token verification |
+| **Currency** | Indian Rupee (INR - ₹) | Standardized currency formatting across products, orders, and stats |
 
 ---
 
@@ -26,21 +43,21 @@ Built for the **Collabo Digital Network Engineering Developer Interview Assignme
 ├── backend/                        # NestJS TypeScript API
 │   ├── prisma/
 │   │   ├── schema.prisma           # Relational PostgreSQL models & indexes
-│   │   └── seed.ts                 # Database seeder (Admin user, Store, Orders)
+│   │   └── seed.ts                 # Database seeder (Admin user, Store, Webhook audit logs)
 │   ├── src/
 │   │   ├── auth/                   # JWT Auth, Bcrypt, Guards & Strategies
 │   │   │   ├── auth.service.ts
 │   │   │   ├── auth.controller.ts
 │   │   │   ├── jwt.strategy.ts
 │   │   │   └── jwt-auth.guard.ts
-│   │   ├── shopify/                # Shopify Admin API Client, Sync & 429 Retry
+│   │   ├── shopify/                # Shopify Admin API Client, Sync & Rate-Limit Handling
 │   │   │   ├── shopify.service.ts
 │   │   │   └── shopify.module.ts
-│   │   ├── orders/                 # Server-side pagination, search, filter, creation
+│   │   ├── orders/                 # Server-side pagination, search, filter, creation & stats
 │   │   │   ├── orders.service.ts
 │   │   │   ├── orders.controller.ts
 │   │   │   └── orders.service.spec.ts
-│   │   ├── webhooks/               # HMAC verification, Idempotent deduplication & logs
+│   │   ├── webhooks/               # HMAC verification, Idempotent deduplication & recovery
 │   │   │   ├── webhooks.service.ts
 │   │   │   ├── webhooks.controller.ts
 │   │   │   └── webhooks.service.spec.ts
@@ -54,13 +71,13 @@ Built for the **Collabo Digital Network Engineering Developer Interview Assignme
 ├── frontend/                       # React (Vite & Tailwind CSS)
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── Navbar.tsx          # Top navigation & Shopify connection status
-│   │   │   ├── StatsOverview.tsx   # KPI cards (Revenue, orders, settlement)
+│   │   │   ├── Header.tsx          # Top bar with mobile menu toggle & actions
+│   │   │   ├── Sidebar.tsx         # Slide-over mobile drawer & desktop sidebar (Orders, Webhooks)
+│   │   │   ├── StatsOverview.tsx   # KPI cards (Revenue, orders, settlement rate)
 │   │   │   ├── OrdersTable.tsx     # Server-side pagination, search & filters
-│   │   │   ├── OrderDetailsModal.tsx # Line items, customer & raw JSON payload
+│   │   │   ├── OrderDetailsModal.tsx # Line items, payment switcher & fulfillment switcher
 │   │   │   ├── CreateOrderModal.tsx # CRM order creation form into Shopify
 │   │   │   ├── WebhookLogsView.tsx # Webhooks & idempotency monitor
-│   │   │   ├── DocumentationView.tsx # In-app architecture & setup guide
 │   │   │   └── AuthModal.tsx       # Login & Registration modal
 │   │   ├── services/
 │   │   │   └── api.ts              # Axios client with JWT interceptor
@@ -80,7 +97,7 @@ Built for the **Collabo Digital Network Engineering Developer Interview Assignme
 
 ### Prerequisites
 - **Node.js**: v18+ or v20+
-- **PostgreSQL**: A running PostgreSQL instance (local PostgreSQL or a hosted cloud PostgreSQL such as [Neon.tech](https://neon.tech) / [Supabase](https://supabase.com))
+- **PostgreSQL**: A running PostgreSQL instance (local PostgreSQL or a hosted cloud database such as [Neon.tech](https://neon.tech) / [Supabase](https://supabase.com))
 
 ---
 
@@ -101,31 +118,30 @@ Built for the **Collabo Digital Network Engineering Developer Interview Assignme
    ```env
    PORT=4000
    NODE_ENV=development
-   DATABASE_URL="postgresql://postgres:postgrespassword@localhost:5432/mini_crm?schema=public"
+   DATABASE_URL="postgresql://neondb_owner:YOUR_PASSWORD@ep-xxx-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require"
 
    JWT_SECRET="collabo-crm-super-secret-jwt-key-2025"
    JWT_EXPIRES_IN="7d"
 
    # Shopify Integration (Admin API)
-   SHOPIFY_SHOP_DOMAIN="your-store.myshopify.com"
+   SHOPIFY_SHOP_DOMAIN="quickstart-example.myshopify.com"
    SHOPIFY_ACCESS_TOKEN="shpat_your_shopify_access_token_here"
    SHOPIFY_API_VERSION="2024-01"
-   SHOPIFY_WEBHOOK_SECRET="your_shopify_webhook_secret_here"
+   SHOPIFY_WEBHOOK_SECRET="your_shopify_webhook_verification_secret_here"
    ```
 
-4. Initialize the Prisma database schema and run seed data:
+4. Push schema migrations to PostgreSQL and seed initial store/admin configuration:
    ```bash
-   npx prisma generate
-   npx prisma migrate dev --name init
+   npx prisma db push
    npm run prisma:seed
    ```
 
-5. Start the NestJS backend in development mode:
+5. Start the NestJS backend:
    ```bash
    npm run start:dev
    ```
-   The backend API will run at **`http://localhost:4000/api`**.  
-   The Shopify webhook endpoint will listen at **`http://localhost:4000/webhooks/shopify`**.
+   - API base URL: **`http://localhost:4000/api`**  
+   - Shopify webhook endpoint: **`http://localhost:4000/webhooks/shopify`**
 
 ---
 
@@ -141,7 +157,7 @@ Built for the **Collabo Digital Network Engineering Developer Interview Assignme
    ```bash
    npm run dev
    ```
-   The frontend will open at **`http://localhost:5173`**.
+   The frontend CRM application will open at **`http://localhost:5173`**.
 
 ---
 
@@ -159,6 +175,7 @@ To connect the CRM to a Shopify store:
 | `write_orders` | Required | Create new orders directly in Shopify from the CRM |
 | `read_customers` | Required | Retrieve and map customer details |
 | `write_customers` | Required | Save new customer records when submitting CRM orders |
+| `write_fulfillments` | Required | Update fulfillment status in Shopify |
 | `read_products` | Optional | Retrieve product titles and SKUs |
 
 4. Click **Install app** and copy the **Admin API Access Token** (`shpat_...`) into `SHOPIFY_ACCESS_TOKEN`.
@@ -169,7 +186,7 @@ To connect the CRM to a Shopify store:
 ## 🔒 Webhook Integration, HMAC Security & Idempotency
 
 ### 1. Webhook Endpoint
-- **URL**: `https://<YOUR_DOMAIN>/webhooks/shopify`
+- **URL**: `https://<YOUR_DEPLOYED_DOMAIN>/webhooks/shopify`
 - **Subscribed Events**:
   - `orders/create`
   - `orders/updated`
@@ -177,10 +194,19 @@ To connect the CRM to a Shopify store:
 ### 2. HMAC-SHA256 Signature Verification
 Every webhook request carries an `X-Shopify-Hmac-Sha256` header.
 
-In `backend/src/main.ts`, the application captures the **raw byte buffer** (`req.rawBody`) before JSON parsing.
+In `backend/src/main.ts`, the application captures the **raw byte buffer** (`req.rawBody`) before JSON parsing:
+```typescript
+app.use(
+  express.json({
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf;
+    },
+  }),
+);
+```
 
 In `backend/src/webhooks/webhooks.service.ts`:
-- The HMAC-SHA256 digest is calculated over the raw body buffer using the shared secret.
+- The HMAC-SHA256 digest is calculated over the raw body buffer using `SHOPIFY_WEBHOOK_SECRET`.
 - The calculated signature and received signature are compared using constant-time comparison (`crypto.timingSafeEqual`) to prevent timing side-channel attacks.
 - If the signature is invalid or tampered with, the request is rejected immediately with `401 Unauthorized`.
 
@@ -188,16 +214,16 @@ In `backend/src/webhooks/webhooks.service.ts`:
 Shopify delivers webhooks with **at-least-once** semantics, meaning network retries can send the same event multiple times.
 
 To guarantee idempotency:
-1. Every incoming webhook contains `X-Shopify-Webhook-Id` and `X-Shopify-Topic`.
+1. Every incoming webhook carries `X-Shopify-Webhook-Id` and `X-Shopify-Topic`.
 2. A SHA-256 hash (`payloadHash`) of the raw body is computed.
 3. The database checks if a record with `(shopifyWebhookId, topic)` has already been processed:
-   - If found with status `PROCESSED`, the CRM logs the event as `DUPLICATE` and returns `200 OK`.
+   - If found with status `PROCESSED`, the CRM logs the event as `DUPLICATE` and returns HTTP `200 OK`.
    - **No duplicate order creation or database write is performed.**
 4. Order synchronization runs within an atomic Prisma transaction (`prisma.$transaction`), upserting the `Order` record keyed on unique `shopifyOrderId`.
 
-### 4. Failure Handling & Recovery
+### 4. Failure Handling & Recovery (Retry)
 - If an unexpected processing error occurs, the event status is marked as `FAILED` with the error message stored in `webhook_events`.
-- Operators can inspect all webhook events in the **Webhooks & Sync Monitor** tab and click **Retry** to reprocess any failed event.
+- Operators can inspect all webhook events in the **Webhooks & Sync Monitor** tab and click **Retry** (`POST /api/webhooks/retry/:id`) to re-process the preserved raw payload without waiting for Shopify's retry schedule.
 
 ---
 
@@ -209,22 +235,24 @@ The CRM creates orders using the standard Shopify Admin API Order Creation endpo
 {
   "order": {
     "line_items": [
-      { "title": "Wireless Headphones", "price": "149.99", "quantity": 1, "sku": "HEAD-NC-01" }
+      { "title": "Wireless Headphones", "price": "5000.00", "quantity": 1, "sku": "HEAD-NC-01" }
     ],
     "customer": {
-      "first_name": "Liam",
-      "last_name": "Hemsworth",
-      "email": "customer@example.com"
+      "first_name": "Anandhu",
+      "last_name": "Jayan",
+      "email": "customer@example.in"
     },
-    "financial_status": "paid",
+    "financial_status": "pending",
+    "currency": "INR",
     "note": "Created via Mini Order Management CRM"
   }
 }
 ```
 
 ### Why this approach?
-- **Immediate Settlement**: Allows placing settled or pre-authorized orders directly into Shopify without forcing the customer to complete an external checkout URL.
+- **Immediate Settlement**: Allows placing settled or pending orders directly into Shopify without forcing the customer to complete an external checkout URL.
 - **Immediate Bidirectional Sync**: Once Shopify returns the created order with its allocated `order_number` and `id`, the backend immediately saves the record to PostgreSQL and updates the CRM UI.
+- **Data Integrity**: If Shopify returns an error (such as validation or rate limit), the CRM surfaces the error and does not create misleading local records.
 
 ### Limitations
 - Direct Order creation accepts line-item pricing as defined by the user and does not automatically calculate localized dynamic sales taxes unless explicitly provided in `tax_lines` or created via the Shopify Draft Orders invoicing flow.
@@ -234,7 +262,7 @@ The CRM creates orders using the standard Shopify Admin API Order Creation endpo
 ## 📊 Database Schema & Multi-Store Extensibility
 
 Defined in `backend/prisma/schema.prisma`:
-- **`stores`**: Stores individual Shopify store domains, encrypted access tokens, currency, and active status. This architecture is designed to support multiple Shopify stores in the future.
+- **`stores`**: Stores individual Shopify store domains, encrypted access tokens, currency, and active status. Structured so multiple stores can be attached to the same CRM instance.
 - **`customers`**: Compound unique constraint on `(storeId, shopifyCustomerId)` prevents cross-store customer collisions.
 - **`orders`**: Keyed on unique `shopifyOrderId`. Includes indexes on `(storeId, processedAt)`, `(storeId, totalPrice)`, `(storeId, financialStatus)`, and `(orderNumber)` for high-performance server-side pagination, searching, and sorting.
 - **`order_items`**: Linked via foreign key cascade on `orderId`.
@@ -244,12 +272,12 @@ Defined in `backend/prisma/schema.prisma`:
 
 ## 🧪 Testing
 
-Automated unit and integration tests are included:
+Automated unit tests covering critical business logic, HMAC verification, duplicate delivery, and order operations:
 - **`webhooks.service.spec.ts`**:
   - Valid HMAC-SHA256 signature verification.
-  - Invalid signature rejection.
-  - First-time webhook processing.
-  - Duplicate delivery deduplication without re-processing.
+  - Invalid signature rejection (`401 Unauthorized`).
+  - First-time webhook processing (`PROCESSED`).
+  - Duplicate delivery deduplication without re-processing (`DUPLICATE`).
 - **`orders.service.spec.ts`**:
   - Server-side pagination, search, and status filtering.
   - Order details retrieval and 404 error handling.
@@ -257,48 +285,85 @@ Automated unit and integration tests are included:
 
 Run the test suite:
 ```bash
-cd backend
-npm test
+npm test --prefix backend
 ```
 
 ---
 
-## 🌐 Deployment Requirements (Render / Railway)
+## 🌐 Production Deployment Architecture (Render)
 
-### 1. Render Deployment (`render.yaml`)
-1. Create an account on [Render.com](https://render.com).
-2. Connect your GitHub repository.
-3. Click **Blueprints** > **New Blueprint Instance** and select the repository.
-4. Render automatically configures:
-   - A hosted PostgreSQL Database (`mini-crm-db`).
-   - The NestJS Backend service (`mini-crm-backend`) using `npm install && npx prisma generate && npm run build`.
-   - The React Frontend static site (`mini-crm-frontend`) using `npm install && npm run build`.
-5. Enter your production environment variables (`SHOPIFY_SHOP_DOMAIN`, `SHOPIFY_ACCESS_TOKEN`, `SHOPIFY_WEBHOOK_SECRET`).
+The application is deployed on **Render** across three interconnected services:
 
-### 2. Railway Deployment
-1. Create a new project on [Railway.app](https://railway.app).
-2. Add a **PostgreSQL** database service.
-3. Deploy the backend from `/backend`:
-   - Set `DATABASE_URL` to the Railway PostgreSQL connection URL.
-   - Build command: `npm install && npx prisma generate && npm run build`
-   - Start command: `npx prisma migrate deploy && node dist/main`
-4. Deploy the frontend from `/frontend`:
-   - Set `VITE_API_URL` to your deployed backend URL.
+```
+┌─────────────────────────────────┐       HTTPS       ┌─────────────────────────────────┐
+│     collabo-crm-frontend        │ ────────────────> │          collabo-crm            │
+│  (React / Vite Static Site)     │                   │     (NestJS Web Service)        │
+│ https://collabo-crm-frontend... │                   │   https://collabo-crm.onrender...│
+└─────────────────────────────────┘                   └────────────────┬────────────────┘
+                                                                       │
+                                                       Internal VPC    │ (PostgreSQL 18)
+                                                                       ▼
+                                                      ┌─────────────────────────────────┐
+                                                      │           mini-crm-db           │
+                                                      │   (Managed PostgreSQL Server)   │
+                                                      └─────────────────────────────────┘
+```
+
+### 1. Database Configuration (`mini-crm-db`)
+- **Type**: Render Managed PostgreSQL (Version 18)
+- **Region**: Oregon (US West)
+- **Access**: Connected internally via Render private network `Internal Database URL` with zero public latency or exposure.
+
+### 2. Backend Web Service Configuration (`collabo-crm`)
+- **Runtime**: Node.js (v24+)
+- **Root Directory**: `backend`
+- **Build Command**:
+  ```bash
+  npm install --include=dev && npx prisma generate && npm run build
+  ```
+  *(Note: `--include=dev` ensures `@nestjs/cli` and TypeScript compiler are installed during production builds).*
+- **Start Command**:
+  ```bash
+  npx prisma db push && npm run start:prod
+  ```
+  *(Automatically synchronizes database tables and triggers schema generation on every deploy).*
+- **Environment Variables**:
+  | Key | Value / Source | Description |
+  | :--- | :--- | :--- |
+  | `NODE_ENV` | `production` | Enables production mode optimizations |
+  | `PORT` | `10000` | Render standard port assignment |
+  | `DATABASE_URL` | `postgres://mini_crm_user:...@dpg-xxxx/mini_crm` | Render Internal Database connection URL |
+  | `JWT_SECRET` | *(Secure random 32-char string)* | Signs JWT session tokens |
+  | `JWT_EXPIRES_IN` | `7d` | Token expiration duration |
+  | `SHOPIFY_SHOP_DOMAIN` | `quickstart-example.myshopify.com` | Shopify Store Domain |
+  | `SHOPIFY_ACCESS_TOKEN` | `shpat_mock_access_token_for_testing` | Admin API Access Token |
+  | `SHOPIFY_API_VERSION` | `2024-01` | Shopify API Version |
+  | `SHOPIFY_WEBHOOK_SECRET`| `your_shopify_webhook_verification_secret_here`| HMAC signature secret |
+
+### 3. Frontend Static Site Configuration (`collabo-crm-frontend`)
+- **Type**: Render Static Site (Global CDN)
+- **Root Directory**: `frontend`
+- **Build Command**: `npm install && npm run build`
+- **Publish Directory**: `dist`
+- **Environment Variables**:
+  | Key | Value | Description |
+  | :--- | :--- | :--- |
+  | `VITE_API_URL` | `https://collabo-crm.onrender.com/api` | Base API URL baked into client bundle at build time |
+
+### 4. Database Seeding & Setup
+To initialize the admin account (`admin@collabo.crm`) and populate sample INR orders:
+1. Open the **`collabo-crm`** Web Service in the Render Dashboard.
+2. Navigate to the **Shell** tab and click **Connect**.
+3. Execute the seed runner:
+   ```bash
+   npx prisma db seed
+   ```
 
 ---
 
-## 🎥 Walkthrough Video Outline
+## 📱 Mobile Responsiveness
 
-### 1. Application Walkthrough (User Perspective)
-1. **Overview & Dashboard**: Walk through KPIs (Revenue, total orders, settlement breakdown).
-2. **Orders Section**: Demonstrate server-side pagination, search by order number and customer name, filtering by financial status and date range, and sorting by amount and date.
-3. **Order Details Modal**: Inspect order line items, customer details, fulfillment status, and the raw Shopify payload inspector.
-4. **Order Creation**: Create a new order with multiple line items, calculate totals in real-time, submit to Shopify, and verify instant PostgreSQL sync.
-5. **Shopify Webhooks**: Show incoming events, demonstrate HMAC verification, and demonstrate duplicate delivery handling (`DUPLICATE` status) preventing duplicate records.
-
-### 2. Code Walkthrough (Architecture & Implementation)
-1. **NestJS Modular Structure**: Walk through separation of `shopify`, `orders`, `webhooks`, and `auth`.
-2. **PostgreSQL Schema**: Explain relationships, indexes, unique constraints, and multi-store extensibility.
-3. **HMAC Verification**: Explain raw body buffer preservation and constant-time comparison.
-4. **Idempotency Strategy**: Explain deduplication via `shopifyWebhookId` and `payloadHash`.
-5. **Shopify Rate-Limit Handler**: Explain 429 backoff retry logic.
+The application is fully mobile-responsive across all screen sizes:
+- Slide-over navigation drawer with backdrop overlay on mobile devices.
+- 2-column filter grids for Payment and Fulfillment on smartphones.
+- Wrapped action toolbars and modals that scale gracefully on small displays without horizontal overflow.
