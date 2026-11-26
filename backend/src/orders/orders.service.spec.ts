@@ -12,25 +12,25 @@ describe('OrdersService', () => {
   const mockOrders = [
     {
       id: 'ord-1',
-      shopifyOrderId: '5678901234567',
-      orderNumber: '1001',
+      shopifyOrderId: 'shopify-ord-1',
+      orderNumber: 'ORD-101',
       financialStatus: 'PAID',
       fulfillmentStatus: 'FULFILLED',
-      totalPrice: 204.40,
+      totalPrice: 200.00,
       processedAt: new Date('2026-11-20T10:00:00Z'),
-      customer: { firstName: 'Sophia', lastName: 'Taylor', email: 'sophia@example.com' },
-      items: [{ id: 'item-1', title: 'Keyboard', quantity: 1, price: 130 }],
+      customer: { firstName: 'Test', lastName: 'User', email: 'test@example.com' },
+      items: [{ id: 'item-1', title: 'Product 1', quantity: 1, price: 200 }],
     },
     {
       id: 'ord-2',
-      shopifyOrderId: '5678901234568',
-      orderNumber: '1002',
+      shopifyOrderId: 'shopify-ord-2',
+      orderNumber: 'ORD-102',
       financialStatus: 'PENDING',
       fulfillmentStatus: 'UNFULFILLED',
-      totalPrice: 352.99,
+      totalPrice: 300.00,
       processedAt: new Date('2026-11-21T10:00:00Z'),
-      customer: { firstName: 'Marcus', lastName: 'Vance', email: 'marcus@example.com' },
-      items: [{ id: 'item-2', title: 'Monitor', quantity: 1, price: 349.99 }],
+      customer: { firstName: 'Sample', lastName: 'Customer', email: 'sample@example.com' },
+      items: [{ id: 'item-2', title: 'Product 2', quantity: 1, price: 300 }],
     },
   ];
 
@@ -96,13 +96,13 @@ describe('OrdersService', () => {
     });
 
     it('should apply search filter across orderNumber and customer', async () => {
-      await service.getOrders({ search: 'Sophia' });
+      await service.getOrders({ search: 'Test' });
 
       expect(mockPrisma.order.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             OR: expect.arrayContaining([
-              expect.objectContaining({ orderNumber: { contains: 'Sophia', mode: 'insensitive' } }),
+              expect.objectContaining({ orderNumber: { contains: 'Test', mode: 'insensitive' } }),
             ]),
           }),
         }),
@@ -115,7 +115,7 @@ describe('OrdersService', () => {
       mockPrisma.order.findFirst.mockResolvedValue(mockOrders[0]);
 
       const result = await service.getOrderById('ord-1');
-      expect(result.orderNumber).toBe('1001');
+      expect(result.orderNumber).toBe('ORD-101');
     });
 
     it('should throw NotFoundException when order does not exist', async () => {

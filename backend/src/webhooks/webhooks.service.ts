@@ -262,4 +262,56 @@ export class WebhooksService {
       throw new BadRequestException(`Retry failed: ${err.message}`);
     }
   }
+
+  /**
+   * Simulate an incoming Shopify webhook event with HMAC-SHA256 signature
+   * Demonstrates both valid order creation/update and idempotent duplicate handling
+   */
+  async simulateWebhook(topic = 'orders/create', isDuplicate = false) {
+    const timestamp = Date.now();
+    const eventId = isDuplicate ? 'wh_sim_duplicate_sample' : `wh_sim_${timestamp}`;
+    const orderNumber = 2000 + Math.floor(Math.random() * 800);
+
+    const samplePayload = {
+      id: 8000000000000 + (isDuplicate ? 9999 : Math.floor(Math.random() * 9000)),
+      order_number: isDuplicate ? 2999 : orderNumber,
+      name: `#${isDuplicate ? 2999 : orderNumber}`,
+      email: 'customer@example.in',
+      financial_status: 'paid',
+      fulfillment_status: 'unfulfilled',
+      currency: 'INR',
+      total_price: '4500.00',
+      subtotal_price: '4000.00',
+      total_tax: '500.00',
+      total_shipping: '0.00',
+      total_discounts: '0.00',
+      customer: {
+        first_name: 'Webhook',
+        last_name: 'Tester',
+        email: 'customer@example.in',
+      },
+      line_items: [
+        {
+          title: 'Shopify Webhook Test Item',
+          quantity: 1,
+          price: '4000.00',
+          sku: 'WH-TEST-01',
+        },
+      ],
+    };
+
+    const payloadString = JSON.stringify(samplePayload);
+    const signature = crypto
+      .createHmac('sha256', this.webhookSecret || 'test_webhook_secret_key_12345')
+      .update(Buffer.from(payloadString, 'utf8'))
+      .digest('base64');
+
+    return this.processWebhook(
+      payloadString,
+      signature,
+      topic,
+      eventId,
+      'quickstart-example.myshopify.com',
+    );
+  }
 }

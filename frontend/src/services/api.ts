@@ -19,6 +19,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Clear token on 401 Unauthorized
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('crm_token');
+    }
+    return Promise.reject(error);
+  }
+);
+
 export const authApi = {
   login: async (email: string, password: string) => {
     const res = await api.post<{ accessToken: string; user: User }>('/auth/login', { email, password });
@@ -35,6 +46,10 @@ export const authApi = {
     return res.data;
   },
   getMe: async () => {
+    const token = localStorage.getItem('crm_token');
+    if (!token) {
+      throw new Error('No auth token found');
+    }
     const res = await api.get<User>('/auth/me');
     return res.data;
   },
@@ -87,6 +102,18 @@ export const ordersApi = {
     const res = await api.post<{ message: string; count: number }>('/orders/sync');
     return res.data;
   },
+  fulfillOrder: async (id: string) => {
+    const res = await api.patch<{ message: string; order: Order }>(`/orders/${id}/fulfillment`, { status: 'FULFILLED' });
+    return res.data;
+  },
+  updateFulfillmentStatus: async (id: string, status: 'FULFILLED' | 'UNFULFILLED' | 'PARTIAL') => {
+    const res = await api.patch<{ message: string; order: Order }>(`/orders/${id}/fulfillment`, { status });
+    return res.data;
+  },
+  updateFinancialStatus: async (id: string, status: 'PAID' | 'PENDING' | 'REFUNDED') => {
+    const res = await api.patch<{ message: string; order: Order }>(`/orders/${id}/financial-status`, { status });
+    return res.data;
+  },
   getStats: async () => {
     const res = await api.get<OrderStats>('/orders/stats');
     return res.data;
@@ -98,6 +125,10 @@ export const webhooksApi = {
     const res = await api.get<{ data: WebhookEvent[]; meta: any }>('/webhooks/logs', {
       params: { page, limit, status },
     });
+    return res.data;
+  },
+  simulate: async (duplicate = false) => {
+    const res = await api.post<{ message: string; event?: any }>('/webhooks/simulate', { duplicate });
     return res.data;
   },
   retry: async (id: string) => {

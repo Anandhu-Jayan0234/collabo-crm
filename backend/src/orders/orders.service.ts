@@ -12,7 +12,7 @@ export class OrdersService {
   constructor(
     private prisma: PrismaService,
     private shopifyService: ShopifyService,
-  ) {}
+  ) { }
 
   /**
    * Server-side paginated, filtered, searched, and sorted orders query from PostgreSQL
@@ -147,9 +147,35 @@ export class OrdersService {
         ],
       },
       include: {
-        customer: true,
-        items: true,
-        store: true,
+        customer: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            shopifyCustomerId: true,
+          },
+        },
+        items: {
+          select: {
+            id: true,
+            shopifyLineItemId: true,
+            title: true,
+            variantTitle: true,
+            sku: true,
+            quantity: true,
+            price: true,
+            totalDiscount: true,
+          },
+        },
+        store: {
+          select: {
+            shopDomain: true,
+            shopName: true,
+            currency: true,
+          },
+        },
       },
     });
 
@@ -157,7 +183,8 @@ export class OrdersService {
       throw new NotFoundException(`Order with identifier '${id}' not found`);
     }
 
-    return order;
+    const { rawPayload, storeId, customerId, ...cleanOrder } = order as any;
+    return cleanOrder;
   }
 
   /**
@@ -180,11 +207,11 @@ export class OrdersService {
         })),
         customer: dto.customer
           ? {
-              first_name: dto.customer.firstName,
-              last_name: dto.customer.lastName,
-              email: dto.customer.email,
-              phone: dto.customer.phone,
-            }
+            first_name: dto.customer.firstName,
+            last_name: dto.customer.lastName,
+            email: dto.customer.email,
+            phone: dto.customer.phone,
+          }
           : undefined,
         financial_status: dto.financialStatus || 'paid',
         note: dto.note,
@@ -198,14 +225,140 @@ export class OrdersService {
         'CRM_CREATED',
       );
 
+      // Strip out redundant duplicate payload and sensitive store fields
+      const { rawPayload, storeId, customerId, ...cleanOrder } = persistedOrder as any;
+
       return {
         message: 'Order created successfully in Shopify and synchronized with CRM',
-        order: persistedOrder,
+        order: cleanOrder,
       };
     } catch (error) {
       this.logger.error(`Failed to create order: ${error.message}`);
       throw error;
     }
+  }
+
+  /**
+   * Update fulfillment status to FULFILLED, UNFULFILLED, or PARTIAL
+   */
+  async updateFulfillmentStatus(id: string, status: string) {
+    const validStatuses = ['FULFILLED', 'UNFULFILLED', 'PARTIAL'];
+    const normalizedStatus = (status || '').toUpperCase();
+    if (!validStatuses.includes(normalizedStatus)) {
+      throw new BadRequestException(`Invalid fulfillment status. Allowed: ${validStatuses.join(', ')}`);
+    }
+
+    const order = await this.prisma.order.findFirst({
+      where: {
+        OR: [{ id }, { shopifyOrderId: id }, { orderNumber: id }],
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException(`Order with identifier '${id}' not found`);
+    }
+
+    if (normalizedStatus === 'FULFILLED') {
+      try {
+        await this.shopifyService.fulfillShopifyOrder(order.shopifyOrderId);
+      } catch (e: any) {
+        this.logger.warn(`Shopify fulfillment API warning: ${e.message}`);
+      }
+    }
+
+    const updated = await this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        fulfillmentStatus: normalizedStatus,
+      },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            shopifyCustomerId: true,
+          },
+        },
+        items: true,
+        store: {
+          select: {
+            shopDomain: true,
+            shopName: true,
+            currency: true,
+          },
+        },
+      },
+    });
+
+    const { rawPayload, storeId, customerId, ...cleanOrder } = updated as any;
+    return {
+      message: `Order #${order.orderNumber} fulfillment status updated to ${normalizedStatus}`,
+      order: cleanOrder,
+    };
+  }
+
+  /**
+   * Update payment (financial) status to PAID, PENDING, or REFUNDED
+   */
+  async updateFinancialStatus(id: string, status: string) {
+    const validStatuses = ['PAID', 'PENDING', 'REFUNDED'];
+    const normalizedStatus = (status || '').toUpperCase();
+    if (!validStatuses.includes(normalizedStatus)) {
+      throw new BadRequestException(`Invalid payment status. Allowed: ${validStatuses.join(', ')}`);
+    }
+
+    const order = await this.prisma.order.findFirst({
+      where: {
+        OR: [{ id }, { shopifyOrderId: id }, { orderNumber: id }],
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException(`Order with identifier '${id}' not found`);
+    }
+
+    const updated = await this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        financialStatus: normalizedStatus,
+      },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            shopifyCustomerId: true,
+          },
+        },
+        items: true,
+        store: {
+          select: {
+            shopDomain: true,
+            shopName: true,
+            currency: true,
+          },
+        },
+      },
+    });
+
+    const { rawPayload, storeId, customerId, ...cleanOrder } = updated as any;
+    return {
+      message: `Order #${order.orderNumber} payment status updated to ${normalizedStatus}`,
+      order: cleanOrder,
+    };
+  }
+
+  /**
+   * Mark an order as FULFILLED in Shopify and PostgreSQL (alias)
+   */
+  async fulfillOrder(id: string) {
+    return this.updateFulfillmentStatus(id, 'FULFILLED');
   }
 
   /**

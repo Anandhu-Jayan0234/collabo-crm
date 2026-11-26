@@ -1,20 +1,66 @@
-import React, { useState } from 'react';
-import { X, ExternalLink, Package, User, CreditCard, Code, CheckCircle, Clock } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, ExternalLink, Package, User, CreditCard, Code, CheckCircle, Clock, Truck, Loader2, CheckCircle2 } from 'lucide-react';
 import { Order } from '../types';
+import { ordersApi } from '../services/api';
 
 interface OrderDetailsModalProps {
   order: Order | null;
   onClose: () => void;
+  onOrderUpdated?: (updatedOrder: Order) => void;
 }
 
-export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onClose }) => {
-  const [showRawPayload, setShowRawPayload] = useState(false);
+export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onClose, onOrderUpdated }) => {
+  const [currentOrder, setCurrentOrder] = useState<Order | null>(order);
+  const [isFulfilling, setIsFulfilling] = useState(false);
+  const [isUpdatingPayment, setIsUpdatingPayment] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  if (!order) return null;
+  useEffect(() => {
+    setCurrentOrder(order);
+    setSuccessMessage(null);
+  }, [order]);
 
-  const customerName = order.customer
-    ? `${order.customer.firstName || ''} ${order.customer.lastName || ''}`.trim() || order.customer.email || 'Guest'
-    : order.email || 'Guest';
+  if (!currentOrder) return null;
+
+  const customerName = currentOrder.customer
+    ? `${currentOrder.customer.firstName || ''} ${currentOrder.customer.lastName || ''}`.trim() || currentOrder.customer.email || 'Guest'
+    : currentOrder.email || 'Guest';
+
+  const isFulfilled = currentOrder.fulfillmentStatus === 'FULFILLED';
+
+  const handleUpdateStatus = async (newStatus: 'FULFILLED' | 'UNFULFILLED' | 'PARTIAL') => {
+    if (newStatus === (currentOrder.fulfillmentStatus || 'UNFULFILLED')) return;
+    setIsFulfilling(true);
+    try {
+      const res = await ordersApi.updateFulfillmentStatus(currentOrder.id, newStatus);
+      setCurrentOrder(res.order);
+      setSuccessMessage(`Order #${res.order.orderNumber} fulfillment updated to ${newStatus}!`);
+      if (onOrderUpdated) {
+        onOrderUpdated(res.order);
+      }
+    } catch (err: any) {
+      console.error('Failed to update fulfillment:', err);
+    } finally {
+      setIsFulfilling(false);
+    }
+  };
+
+  const handleUpdatePaymentStatus = async (newStatus: 'PAID' | 'PENDING' | 'REFUNDED') => {
+    if (newStatus === currentOrder.financialStatus) return;
+    setIsUpdatingPayment(true);
+    try {
+      const res = await ordersApi.updateFinancialStatus(currentOrder.id, newStatus);
+      setCurrentOrder(res.order);
+      setSuccessMessage(`Order #${res.order.orderNumber} payment updated to ${newStatus}!`);
+      if (onOrderUpdated) {
+        onOrderUpdated(res.order);
+      }
+    } catch (err: any) {
+      console.error('Failed to update payment status:', err);
+    } finally {
+      setIsUpdatingPayment(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -23,16 +69,30 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onC
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <h2 className="text-xl font-bold tracking-tight">
-              Order {order.shopifyOrderName || `#${order.orderNumber}`}
+              Order {currentOrder.shopifyOrderName || `#${currentOrder.orderNumber}`}
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              {order.financialStatus}
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                currentOrder.financialStatus === 'PAID'
+                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                  : currentOrder.financialStatus === 'REFUNDED'
+                  ? 'bg-rose-500/20 text-rose-400 border-rose-500/30'
+                  : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+              }`}
+            >
+              {currentOrder.financialStatus}
             </span>
-            {order.fulfillmentStatus && (
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                {order.fulfillmentStatus}
-              </span>
-            )}
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                currentOrder.fulfillmentStatus === 'FULFILLED'
+                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                  : currentOrder.fulfillmentStatus === 'PARTIAL'
+                  ? 'bg-sky-500/20 text-sky-400 border-sky-500/30'
+                  : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+              }`}
+            >
+              {currentOrder.fulfillmentStatus || 'UNFULFILLED'}
+            </span>
           </div>
           <button
             onClick={onClose}
@@ -43,6 +103,13 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onC
         </div>
 
         <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+          {successMessage && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="font-semibold">{successMessage}</span>
+            </div>
+          )}
+
           {/* Metadata Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Customer Details */}
@@ -52,11 +119,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onC
                 Customer Information
               </div>
               <p className="font-bold text-slate-900 text-base">{customerName}</p>
-              <p className="text-xs text-slate-600 mt-1">{order.email || order.customer?.email || 'No email provided'}</p>
-              <p className="text-xs text-slate-600 mt-0.5">{order.customer?.phone || 'No phone provided'}</p>
-              {order.customer?.shopifyCustomerId && (
+              <p className="text-xs text-slate-600 mt-1">{currentOrder.email || currentOrder.customer?.email || 'No email provided'}</p>
+              <p className="text-xs text-slate-600 mt-0.5">{currentOrder.customer?.phone || 'No phone provided'}</p>
+              {currentOrder.customer?.shopifyCustomerId && (
                 <p className="text-[11px] font-mono text-slate-400 mt-2">
-                  Shopify Customer ID: {order.customer.shopifyCustomerId}
+                  Shopify Customer ID: {currentOrder.customer.shopifyCustomerId}
                 </p>
               )}
             </div>
@@ -70,19 +137,19 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onC
               <div className="space-y-1 text-xs">
                 <p className="text-slate-600">
                   <span className="font-semibold text-slate-700">Shopify Order ID:</span>{' '}
-                  <code className="bg-slate-200 px-1 py-0.5 rounded text-[11px] font-mono text-slate-900">{order.shopifyOrderId}</code>
+                  <code className="bg-slate-200 px-1 py-0.5 rounded text-[11px] font-mono text-slate-900">{currentOrder.shopifyOrderId}</code>
                 </p>
                 <p className="text-slate-600">
                   <span className="font-semibold text-slate-700">Origin Store:</span>{' '}
-                  {order.store?.shopDomain || 'quickstart-example.myshopify.com'}
+                  {currentOrder.store?.shopDomain || 'quickstart-example.myshopify.com'}
                 </p>
                 <p className="text-slate-600">
                   <span className="font-semibold text-slate-700">Source:</span>{' '}
-                  <span className="font-medium text-emerald-700">{order.source}</span>
+                  <span className="font-medium text-emerald-700">{currentOrder.source}</span>
                 </p>
                 <p className="text-slate-600">
                   <span className="font-semibold text-slate-700">Processed At:</span>{' '}
-                  {order.processedAt ? new Date(order.processedAt).toLocaleString() : 'N/A'}
+                  {currentOrder.processedAt ? new Date(currentOrder.processedAt).toLocaleString() : 'N/A'}
                 </p>
               </div>
             </div>
@@ -92,7 +159,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onC
           <div>
             <div className="flex items-center gap-2 mb-3 text-slate-800 font-semibold text-sm">
               <Package className="w-4 h-4 text-emerald-600" />
-              Order Items ({order.items?.length || 0})
+              Order Items ({currentOrder.items?.length || 0})
             </div>
             <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
               <table className="w-full text-left border-collapse text-xs">
@@ -106,8 +173,8 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onC
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {order.items && order.items.length > 0 ? (
-                    order.items.map((item, idx) => (
+                  {currentOrder.items && currentOrder.items.length > 0 ? (
+                    currentOrder.items.map((item, idx) => (
                       <tr key={item.id || idx} className="hover:bg-slate-50">
                         <td className="py-2.5 px-3">
                           <p className="font-semibold text-slate-900">{item.title}</p>
@@ -143,53 +210,132 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ order, onC
 
           {/* Financial Breakdown */}
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col items-end text-xs space-y-1.5">
-            <div className="w-64 flex justify-between text-slate-600">
+            <div className="w-full sm:w-64 flex justify-between text-slate-600">
               <span>Subtotal:</span>
-              <span className="font-medium text-slate-800">₹{Number(order.subtotalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <span className="font-medium text-slate-800">₹{Number(currentOrder.subtotalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
             </div>
-            <div className="w-64 flex justify-between text-slate-600">
+            <div className="w-full sm:w-64 flex justify-between text-slate-600">
               <span>Shipping:</span>
-              <span className="font-medium text-slate-800">₹{Number(order.totalShipping).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <span className="font-medium text-slate-800">₹{Number(currentOrder.totalShipping).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
             </div>
-            <div className="w-64 flex justify-between text-slate-600">
+            <div className="w-full sm:w-64 flex justify-between text-slate-600">
               <span>Taxes:</span>
-              <span className="font-medium text-slate-800">₹{Number(order.totalTax).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <span className="font-medium text-slate-800">₹{Number(currentOrder.totalTax).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
             </div>
-            {Number(order.totalDiscounts) > 0 && (
-              <div className="w-64 flex justify-between text-rose-600">
+            {Number(currentOrder.totalDiscounts) > 0 && (
+              <div className="w-full sm:w-64 flex justify-between text-rose-600">
                 <span>Discounts:</span>
-                <span>-₹{Number(order.totalDiscounts).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                <span>-₹{Number(currentOrder.totalDiscounts).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
             )}
-            <div className="w-64 pt-2 border-t border-slate-300 flex justify-between text-sm font-bold text-slate-900">
+            <div className="w-full sm:w-64 pt-2 border-t border-slate-300 flex justify-between text-sm font-bold text-slate-900">
               <span>Total Amount:</span>
-              <span className="text-emerald-700 text-base">₹{Number(order.totalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })} {order.currency || 'INR'}</span>
+              <span className="text-emerald-700 text-base">₹{Number(currentOrder.totalPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })} {currentOrder.currency || 'INR'}</span>
             </div>
-          </div>
-
-          {/* Raw Payload Inspector Toggle */}
-          <div>
-            <button
-              onClick={() => setShowRawPayload(!showRawPayload)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors"
-            >
-              <Code className="w-3.5 h-3.5" />
-              {showRawPayload ? 'Hide Raw Shopify Payload' : 'Inspect Raw Shopify Payload / Webhook Snapshot'}
-            </button>
-
-            {showRawPayload && (
-              <pre className="mt-3 p-4 bg-slate-950 text-slate-300 rounded-xl text-xs font-mono overflow-x-auto max-h-60 border border-slate-800">
-                {order.rawPayload ? JSON.stringify(order.rawPayload, null, 2) : '// No raw payload cached'}
-              </pre>
-            )}
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 bg-slate-100 border-t border-slate-200 flex justify-end">
+        <div className="px-4 sm:px-6 py-4 bg-slate-100 border-t border-slate-200 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-3 sm:gap-6">
+            {/* Payment Status Switcher */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 shrink-0">
+                <CreditCard className="w-3.5 h-3.5 text-slate-500" />
+                Payment:
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => handleUpdatePaymentStatus('PENDING')}
+                  disabled={isUpdatingPayment}
+                  className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    currentOrder.financialStatus === 'PENDING'
+                      ? 'bg-amber-100 text-amber-800 shadow-2xs font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  Pending
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleUpdatePaymentStatus('PAID')}
+                  disabled={isUpdatingPayment}
+                  className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    currentOrder.financialStatus === 'PAID'
+                      ? 'bg-emerald-100 text-emerald-800 shadow-2xs font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  Paid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleUpdatePaymentStatus('REFUNDED')}
+                  disabled={isUpdatingPayment}
+                  className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    currentOrder.financialStatus === 'REFUNDED'
+                      ? 'bg-rose-100 text-rose-800 shadow-2xs font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  Refunded
+                </button>
+              </div>
+              {isUpdatingPayment && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />}
+            </div>
+
+            {/* Fulfillment Status Switcher */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 shrink-0">
+                <Truck className="w-3.5 h-3.5 text-slate-500" />
+                Fulfillment:
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => handleUpdateStatus('UNFULFILLED')}
+                  disabled={isFulfilling}
+                  className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    (currentOrder.fulfillmentStatus || 'UNFULFILLED') === 'UNFULFILLED'
+                      ? 'bg-amber-100 text-amber-800 shadow-2xs font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  Unfulfilled
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleUpdateStatus('PARTIAL')}
+                  disabled={isFulfilling}
+                  className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    currentOrder.fulfillmentStatus === 'PARTIAL'
+                      ? 'bg-sky-100 text-sky-800 shadow-2xs font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  Partial
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleUpdateStatus('FULFILLED')}
+                  disabled={isFulfilling}
+                  className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    currentOrder.fulfillmentStatus === 'FULFILLED'
+                      ? 'bg-emerald-100 text-emerald-800 shadow-2xs font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  Fulfilled
+                </button>
+              </div>
+              {isFulfilling && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />}
+            </div>
+          </div>
+
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors"
+            className="w-full xl:w-auto px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0"
           >
             Close Details
           </button>

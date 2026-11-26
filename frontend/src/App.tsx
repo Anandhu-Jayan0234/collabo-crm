@@ -6,14 +6,13 @@ import { OrdersTable } from './components/OrdersTable';
 import { OrderDetailsModal } from './components/OrderDetailsModal';
 import { CreateOrderModal } from './components/CreateOrderModal';
 import { WebhookLogsView } from './components/WebhookLogsView';
-import { DocumentationView } from './components/DocumentationView';
 import { AuthModal } from './components/AuthModal';
 import { ordersApi, authApi } from './services/api';
 import { Order, OrderStats, User } from './types';
 import { CheckCircle, AlertCircle } from 'lucide-react';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<'orders' | 'stats' | 'webhooks' | 'docs'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'webhooks'>('orders');
 
   // Orders State
   const [orders, setOrders] = useState<Order[]>([]);
@@ -32,7 +31,7 @@ export function App() {
   const [sortBy, setSortBy] = useState('processedAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  // Stats State
+  // Statistics State
   const [stats, setStats] = useState<OrderStats | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(false);
 
@@ -41,15 +40,11 @@ export function App() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-  // User Auth State
-  const [user, setUser] = useState<User | null>({
-    id: 'user-admin',
-    name: 'Collabo Admin',
-    email: 'admin@collabo.crm',
-    role: 'ADMIN',
-  });
+  // User Auth State - null by default when token is missing
+  const [user, setUser] = useState<User | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
@@ -81,7 +76,7 @@ export function App() {
     }
   }, [page, limit, search, financialStatus, fulfillmentStatus, startDate, endDate, sortBy, sortOrder]);
 
-  // Fetch Stats
+  // Fetch Statistics
   const fetchStats = useCallback(async () => {
     setIsLoadingStats(true);
     try {
@@ -100,12 +95,19 @@ export function App() {
     fetchStats();
   }, [fetchOrders, fetchStats]);
 
-  // Check Current User
+  // Check Current User Auth Token
   useEffect(() => {
+    const token = localStorage.getItem('crm_token');
+    if (!token) {
+      setUser(null);
+      return;
+    }
+
     authApi.getMe()
       .then((u) => setUser(u))
       .catch(() => {
-        // Fallback demo user
+        setUser(null);
+        localStorage.removeItem('crm_token');
       });
   }, []);
 
@@ -146,13 +148,12 @@ export function App() {
     <div className="flex h-screen bg-slate-50 text-slate-900 font-sans overflow-hidden">
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom-5 duration-200">
+        <div className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 left-4 sm:left-auto z-50 animate-in slide-in-from-bottom-5 duration-200">
           <div
-            className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
-              toast.type === 'success'
-                ? 'bg-slate-900 text-white border-emerald-500/50'
-                : 'bg-rose-900 text-white border-rose-500/50'
-            }`}
+            className={`flex items-center justify-center sm:justify-start gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold ${toast.type === 'success'
+              ? 'bg-slate-900 text-white border-emerald-500/50'
+              : 'bg-rose-900 text-white border-rose-500/50'
+              }`}
           >
             {toast.type === 'success' ? (
               <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -164,13 +165,26 @@ export function App() {
         </div>
       )}
 
-      {/* Side Menu Bar */}
+      {/* Mobile Drawer Overlay Backdrop */}
+      {isMobileNavOpen && (
+        <div
+          onClick={() => setIsMobileNavOpen(false)}
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 lg:hidden animate-in fade-in duration-200"
+        />
+      )}
+
+      {/* Side Menu Bar (Desktop permanent, Mobile slide-over drawer) */}
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={(tab) => {
+          setActiveTab(tab);
+          setIsMobileNavOpen(false);
+        }}
         user={user}
         onLogout={handleLogout}
         onOpenAuth={() => setIsAuthModalOpen(true)}
+        isOpenMobile={isMobileNavOpen}
+        onCloseMobile={() => setIsMobileNavOpen(false)}
       />
 
       {/* Main Content Area */}
@@ -181,10 +195,11 @@ export function App() {
           openCreateModal={() => setIsCreateModalOpen(true)}
           triggerSync={handleSyncShopify}
           isSyncing={isSyncing}
+          onOpenMobileNav={() => setIsMobileNavOpen(true)}
         />
 
         {/* Dynamic Views */}
-        <main className="flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
           {/* TAB 1: Orders CRM */}
           {activeTab === 'orders' && (
             <div className="space-y-6">
@@ -236,103 +251,8 @@ export function App() {
             </div>
           )}
 
-          {/* TAB 2: Full Analytics Dashboard */}
-          {activeTab === 'stats' && (
-            <div className="space-y-6">
-              <StatsOverview stats={stats} isLoading={isLoadingStats} />
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Payment Status Breakdown
-                  </h4>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-xs font-medium">
-                      <span className="text-slate-600">Paid</span>
-                      <span className="text-emerald-600 font-bold">{stats?.financialStatusBreakdown.paid || 0}</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2">
-                      <div
-                        className="bg-emerald-500 h-2 rounded-full"
-                        style={{
-                          width: `${stats?.totalOrders ? ((stats.financialStatusBreakdown.paid / stats.totalOrders) * 100).toFixed(0) : 0}%`,
-                        }}
-                      ></div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <div className="flex justify-between text-xs font-medium">
-                      <span className="text-slate-600">Pending</span>
-                      <span className="text-amber-600 font-bold">{stats?.financialStatusBreakdown.pending || 0}</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2">
-                      <div
-                        className="bg-amber-500 h-2 rounded-full"
-                        style={{
-                          width: `${stats?.totalOrders ? ((stats.financialStatusBreakdown.pending / stats.totalOrders) * 100).toFixed(0) : 0}%`,
-                        }}
-                      ></div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <div className="flex justify-between text-xs font-medium">
-                      <span className="text-slate-600">Refunded</span>
-                      <span className="text-rose-600 font-bold">{stats?.financialStatusBreakdown.refunded || 0}</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2">
-                      <div
-                        className="bg-rose-500 h-2 rounded-full"
-                        style={{
-                          width: `${stats?.totalOrders ? ((stats.financialStatusBreakdown.refunded / stats.totalOrders) * 100).toFixed(0) : 0}%`,
-                        }}
-                      ></div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Connected Store
-                  </h4>
-                  <div className="space-y-2 text-xs text-slate-600">
-                    <p><span className="font-semibold text-slate-700">Domain:</span> demo.myshopify.com</p>
-                    <p><span className="font-semibold text-slate-700">API Version:</span> 2024-01</p>
-                    <p><span className="font-semibold text-slate-700">Status:</span> <span className="text-emerald-600 font-bold">Active & Synced</span></p>
-                    <p><span className="font-semibold text-slate-700">Currency:</span> INR (₹)</p>
-                  </div>
-                </div>
-
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Quick Operations
-                  </h4>
-                  <div className="space-y-2">
-                    <button
-                      onClick={() => setIsCreateModalOpen(true)}
-                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
-                    >
-                      + Create New Order
-                    </button>
-                    <button
-                      onClick={handleSyncShopify}
-                      disabled={isSyncing}
-                      className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold rounded-xl transition-colors disabled:opacity-50"
-                    >
-                      Sync All Shopify Orders
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: Webhooks & Idempotency Monitor */}
+          {/* TAB 2: Webhooks & Idempotency Monitor */}
           {activeTab === 'webhooks' && <WebhookLogsView />}
-
-          {/* TAB 4: API Scopes & Documentation */}
-          {activeTab === 'docs' && <DocumentationView />}
         </main>
       </div>
 
@@ -340,6 +260,13 @@ export function App() {
       <OrderDetailsModal
         order={selectedOrder}
         onClose={() => setSelectedOrder(null)}
+        onOrderUpdated={(updated) => {
+          setSelectedOrder(updated);
+          fetchOrders();
+          fetchStats();
+          const statusText = (updated.fulfillmentStatus || 'UNFULFILLED').toLowerCase();
+          // showToast(`Order #${updated.orderNumber} marked as ${statusText}!`);
+        }}
       />
 
       <CreateOrderModal

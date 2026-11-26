@@ -109,14 +109,14 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
           </div>
 
           {/* Quick Filter Selects */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             {/* Financial Status */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-medium text-slate-500">Payment:</span>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
+              <span className="text-[11px] sm:text-xs font-medium text-slate-500">Payment:</span>
               <select
                 value={financialStatus}
                 onChange={(e) => setFinancialStatus(e.target.value)}
-                className="text-xs font-medium rounded-lg border border-slate-300 py-1.5 px-2.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="text-xs font-medium rounded-lg border border-slate-300 py-1.5 px-2 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 w-full sm:w-auto"
               >
                 <option value="ALL">All Payments</option>
                 <option value="PAID">Paid</option>
@@ -126,12 +126,12 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
             </div>
 
             {/* Fulfillment Status */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-medium text-slate-500">Fulfillment:</span>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5">
+              <span className="text-[11px] sm:text-xs font-medium text-slate-500">Fulfillment:</span>
               <select
                 value={fulfillmentStatus}
                 onChange={(e) => setFulfillmentStatus(e.target.value)}
-                className="text-xs font-medium rounded-lg border border-slate-300 py-1.5 px-2.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="text-xs font-medium rounded-lg border border-slate-300 py-1.5 px-2 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 w-full sm:w-auto"
               >
                 <option value="ALL">All Fulfillments</option>
                 <option value="FULFILLED">Fulfilled</option>
@@ -144,7 +144,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
             {(search || financialStatus !== 'ALL' || fulfillmentStatus !== 'ALL' || startDate || endDate) && (
               <button
                 onClick={onResetFilters}
-                className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 px-2 py-1.5 rounded hover:bg-slate-200 transition-colors"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1 text-xs text-slate-500 hover:text-slate-800 px-2 py-1.5 rounded hover:bg-slate-200 transition-colors"
                 title="Reset all filters"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -155,26 +155,28 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
         </div>
 
         {/* Date Filter & Sort Controls Row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-200/60 text-xs text-slate-600">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1 font-medium text-slate-500">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200/60 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span className="flex items-center gap-1 font-medium text-slate-500 shrink-0">
               <Calendar className="w-3.5 h-3.5 text-slate-400" /> Date Range:
             </span>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="border border-slate-300 rounded px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-emerald-500"
-              placeholder="From"
-            />
-            <span>to</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="border border-slate-300 rounded px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-emerald-500"
-              placeholder="To"
-            />
+            <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="border border-slate-300 rounded px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-emerald-500 flex-1 sm:flex-initial text-xs"
+                placeholder="From"
+              />
+              <span className="text-slate-400 text-xs">to</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="border border-slate-300 rounded px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-emerald-500 flex-1 sm:flex-initial text-xs"
+                placeholder="To"
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-3">

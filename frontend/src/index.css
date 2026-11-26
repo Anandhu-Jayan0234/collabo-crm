@@ -8,3 +8,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* Hide duplicate native browser password reveal icon in Edge/Chrome */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none !important;
+}

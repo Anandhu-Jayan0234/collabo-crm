@@ -1,23 +1,24 @@
 import React from 'react';
 import { 
   ShoppingBag, 
-  BarChart3, 
   Activity, 
-  BookOpen, 
   LogOut, 
   User as UserIcon, 
   Store,
   Layers,
-  ChevronRight
+  ChevronRight,
+  X
 } from 'lucide-react';
 import { User } from '../types';
 
 interface SidebarProps {
-  activeTab: 'orders' | 'stats' | 'webhooks' | 'docs';
-  setActiveTab: (tab: 'orders' | 'stats' | 'webhooks' | 'docs') => void;
+  activeTab: 'orders' | 'webhooks';
+  setActiveTab: (tab: 'orders' | 'webhooks') => void;
   user: User | null;
   onLogout: () => void;
   onOpenAuth: () => void;
+  isOpenMobile?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -26,6 +27,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   user,
   onLogout,
   onOpenAuth,
+  isOpenMobile = false,
+  onCloseMobile,
 }) => {
   const navItems = [
     {
@@ -35,45 +38,49 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: ShoppingBag,
     },
     {
-      id: 'stats' as const,
-      label: 'Analytics',
-      description: 'Revenue & metrics',
-      icon: BarChart3,
-    },
-    {
       id: 'webhooks' as const,
       label: 'Webhooks & Sync',
       description: 'HMAC & event monitor',
       icon: Activity,
     },
-    {
-      id: 'docs' as const,
-      label: 'Documentation',
-      description: 'API scopes & schema',
-      icon: BookOpen,
-    },
   ];
 
+  const handleTabClick = (tabId: 'orders' | 'webhooks') => {
+    setActiveTab(tabId);
+    if (onCloseMobile) {
+      onCloseMobile();
+    }
+  };
+
   return (
-    <aside className="w-64 bg-slate-900 text-white flex flex-col flex-shrink-0 border-r border-slate-800 select-none">
+    <aside
+      className={`fixed lg:static inset-y-0 left-0 z-50 w-72 lg:w-64 bg-slate-900 text-white flex flex-col flex-shrink-0 border-r border-slate-800 select-none transition-transform duration-200 ease-in-out ${
+        isOpenMobile ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
+      }`}
+    >
       {/* Brand & Store Header */}
-      <div className="p-5 border-b border-slate-800">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 font-bold">
+      <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div className="flex items-center space-x-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 font-bold shrink-0">
             <Layers className="w-5 h-5 text-slate-950" />
           </div>
           <div className="min-w-0">
             <h1 className="font-bold text-base tracking-tight text-white truncate">
               Collabo CRM
             </h1>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span className="text-[11px] text-slate-400 font-mono truncate max-w-[130px]">
-                demo.myshopify.com
-              </span>
-            </div>
           </div>
         </div>
+
+        {/* Mobile Close Button */}
+        {onCloseMobile && (
+          <button
+            onClick={onCloseMobile}
+            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors ml-2"
+            title="Close navigation"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* Main Navigation Items */}
@@ -90,8 +97,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           return (
             <button
               key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all group ${
+              onClick={() => handleTabClick(item.id)}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all group cursor-pointer ${
                 isActive
                   ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20 font-bold'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -110,17 +117,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
         })}
       </nav>
-
-      {/* Shopify Integration Card */}
-      <div className="p-3 mx-3 mb-3 rounded-xl bg-slate-800/60 border border-slate-700/60">
-        <div className="flex items-center space-x-2 text-slate-300 text-xs font-medium mb-1">
-          <Store className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Shopify Admin API</span>
-        </div>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
-          Admin API <code className="text-emerald-400 bg-slate-900 px-1 py-0.5 rounded font-mono text-[10px]">2024-01</code> connected with HMAC webhook verification.
-        </p>
-      </div>
 
       {/* User Profile / Auth Footer */}
       <div className="p-3 border-t border-slate-800 bg-slate-950/40">

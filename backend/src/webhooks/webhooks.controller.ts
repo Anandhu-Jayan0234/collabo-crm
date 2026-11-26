@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Headers, Req, HttpCode, HttpStatus, Query, Param } from '@nestjs/common';
+import { Controller, Post, Get, Headers, Req, HttpCode, HttpStatus, Query, Param, Body } from '@nestjs/common';
 import { WebhooksService } from './webhooks.service';
 import { Request } from 'express';
 
@@ -48,5 +48,13 @@ export class WebhooksController {
   @Post('retry/:id')
   async retryWebhook(@Param('id') id: string) {
     return this.webhooksService.retryWebhook(id);
+  }
+
+  /**
+   * Endpoint to simulate a signed Shopify webhook event
+   */
+  @Post('simulate')
+  async simulateWebhook(@Body('duplicate') duplicate?: boolean) {
+    return this.webhooksService.simulateWebhook('orders/create', Boolean(duplicate));
   }
 }

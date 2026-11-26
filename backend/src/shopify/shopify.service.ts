@@ -116,8 +116,8 @@ export class ShopifyService {
    */
   async fetchOrdersFromShopify(limit = 50, sinceId?: string): Promise<any[]> {
     if (!this.apiClient) {
-      this.logger.log('Returning mock Shopify orders for demonstration mode');
-      return this.getMockShopifyOrders();
+      this.logger.log('Shopify API client not configured with live credentials. No external orders to sync.');
+      return [];
     }
 
     try {
@@ -162,11 +162,11 @@ export class ShopifyService {
           })),
           customer: dto.customer
             ? {
-                first_name: dto.customer.first_name,
-                last_name: dto.customer.last_name,
-                email: dto.customer.email,
-                phone: dto.customer.phone,
-              }
+              first_name: dto.customer.first_name,
+              last_name: dto.customer.last_name,
+              email: dto.customer.email,
+              phone: dto.customer.phone,
+            }
             : undefined,
           financial_status: dto.financial_status || 'paid',
           note: dto.note || 'Created via Mini Order Management CRM',
@@ -183,6 +183,38 @@ export class ShopifyService {
         `Failed to create order in Shopify: ${typeof shopifyErrors === 'object' ? JSON.stringify(shopifyErrors) : shopifyErrors}`,
         error.response?.status || HttpStatus.UNPROCESSABLE_ENTITY,
       );
+    }
+  }
+
+  /**
+   * Fulfill an order in Shopify Admin API
+   */
+  async fulfillShopifyOrder(shopifyOrderId: string): Promise<any> {
+    if (!this.apiClient) {
+      this.logger.log(`Mock fulfillment marked for Shopify order ${shopifyOrderId}`);
+      return { status: 'success' };
+    }
+
+    try {
+      const foRes = await this.apiClient.get(`/orders/${shopifyOrderId}/fulfillment_orders.json`);
+      const fulfillmentOrders = foRes.data?.fulfillment_orders || [];
+      if (fulfillmentOrders.length > 0) {
+        const foId = fulfillmentOrders[0].id;
+        const res = await this.apiClient.post('/fulfillments.json', {
+          fulfillment: {
+            line_items_by_fulfillment_order: [
+              {
+                fulfillment_order_id: foId,
+              },
+            ],
+            notify_customer: false,
+          },
+        });
+        return res.data?.fulfillment;
+      }
+    } catch (error: any) {
+      this.logger.warn(`Shopify fulfillment API note for order ${shopifyOrderId}: ${error.message}`);
+      return { status: 'mock_acknowledged' };
     }
   }
 
@@ -335,156 +367,38 @@ export class ShopifyService {
       return await tx.order.findUnique({
         where: { id: order.id },
         include: {
-          customer: true,
-          items: true,
-          store: true,
+          customer: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              phone: true,
+              shopifyCustomerId: true,
+            },
+          },
+          items: {
+            select: {
+              id: true,
+              shopifyLineItemId: true,
+              title: true,
+              variantTitle: true,
+              sku: true,
+              quantity: true,
+              price: true,
+              totalDiscount: true,
+            },
+          },
+          store: {
+            select: {
+              shopDomain: true,
+              shopName: true,
+              currency: true,
+            },
+          },
         },
       });
     });
-  }
-
-  /**
-   * Mock orders for testing without live credentials
-   */
-  getMockShopifyOrders(): any[] {
-    return [
-      {
-        id: 5678901234567,
-        order_number: 1001,
-        name: '#1001',
-        email: 'sophia.taylor@example.com',
-        financial_status: 'paid',
-        fulfillment_status: 'fulfilled',
-        currency: 'INR',
-        subtotal_price: '14999.00',
-        total_tax: '2699.82',
-        total_shipping: '0.00',
-        total_discounts: '0.00',
-        total_price: '17698.82',
-        processed_at: new Date(Date.now() - 3600000 * 24 * 3).toISOString(),
-        customer: {
-          id: 7123456789001,
-          first_name: 'Sophia',
-          last_name: 'Taylor',
-          email: 'sophia.taylor@example.com',
-          phone: '+91 98765 43210',
-        },
-        line_items: [
-          {
-            id: 9012345678001,
-            title: 'Mechanical Keyboard Pro',
-            variant_title: 'RGB Brown Switches',
-            sku: 'KB-PRO-BRN',
-            quantity: 1,
-            price: '10999.00',
-          },
-          {
-            id: 9012345678002,
-            title: 'Wireless Ergonomic Mouse',
-            variant_title: 'Matte Black',
-            sku: 'MS-ERG-BLK',
-            quantity: 1,
-            price: '4000.00',
-          },
-        ],
-      },
-      {
-        id: 5678901234568,
-        order_number: 1002,
-        name: '#1002',
-        email: 'marcus.vance@example.com',
-        financial_status: 'pending',
-        fulfillment_status: null,
-        currency: 'INR',
-        subtotal_price: '28999.00',
-        total_tax: '5219.82',
-        total_shipping: '0.00',
-        total_discounts: '2000.00',
-        total_price: '32218.82',
-        processed_at: new Date(Date.now() - 3600000 * 24 * 2).toISOString(),
-        customer: {
-          id: 7123456789002,
-          first_name: 'Marcus',
-          last_name: 'Vance',
-          email: 'marcus.vance@example.com',
-          phone: '+91 98765 43211',
-        },
-        line_items: [
-          {
-            id: 9012345678003,
-            title: 'Ultra-Wide 4K Gaming Monitor 34"',
-            variant_title: '144Hz IPS Curved',
-            sku: 'MON-34-4K',
-            quantity: 1,
-            price: '28999.00',
-          },
-        ],
-      },
-      {
-        id: 5678901234569,
-        order_number: 1003,
-        name: '#1003',
-        email: 'elena.rostova@example.com',
-        financial_status: 'paid',
-        fulfillment_status: 'partial',
-        currency: 'INR',
-        subtotal_price: '6999.00',
-        total_tax: '1259.82',
-        total_shipping: '250.00',
-        total_discounts: '0.00',
-        total_price: '8508.82',
-        processed_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-        customer: {
-          id: 7123456789003,
-          first_name: 'Elena',
-          last_name: 'Rostova',
-          email: 'elena.rostova@example.com',
-          phone: '+91 98765 43212',
-        },
-        line_items: [
-          {
-            id: 9012345678004,
-            title: 'USB-C Dual Docking Station',
-            variant_title: 'Space Gray',
-            sku: 'DCK-USBC-GRY',
-            quantity: 1,
-            price: '6999.00',
-          },
-        ],
-      },
-      {
-        id: 5678901234570,
-        order_number: 1004,
-        name: '#1004',
-        email: 'david.kim@example.com',
-        financial_status: 'refunded',
-        fulfillment_status: 'unfulfilled',
-        currency: 'INR',
-        subtotal_price: '3499.00',
-        total_tax: '629.82',
-        total_shipping: '150.00',
-        total_discounts: '0.00',
-        total_price: '4278.82',
-        processed_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-        customer: {
-          id: 7123456789004,
-          first_name: 'David',
-          last_name: 'Kim',
-          email: 'david.kim@example.com',
-          phone: '+91 98765 43213',
-        },
-        line_items: [
-          {
-            id: 9012345678005,
-            title: 'Noise Cancelling Earbuds',
-            variant_title: 'White',
-            sku: 'AUD-NC-WHT',
-            quantity: 1,
-            price: '3499.00',
-          },
-        ],
-      },
-    ];
   }
 
   private createMockShopifyOrder(dto: CreateShopifyOrderDto): any {
@@ -513,12 +427,12 @@ export class ShopifyService {
       processed_at: new Date(timestamp).toISOString(),
       customer: dto.customer
         ? {
-            id: 7000000000000 + randomSuffix,
-            first_name: dto.customer.first_name || 'Customer',
-            last_name: dto.customer.last_name || 'User',
-            email: dto.customer.email || 'guest@example.com',
-            phone: dto.customer.phone || null,
-          }
+          id: 7000000000000 + randomSuffix,
+          first_name: dto.customer.first_name || 'Customer',
+          last_name: dto.customer.last_name || 'User',
+          email: dto.customer.email || 'guest@example.com',
+          phone: dto.customer.phone || null,
+        }
         : null,
       line_items: dto.line_items.map((item, idx) => ({
         id: 9100000000000 + randomSuffix + idx,

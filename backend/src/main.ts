@@ -43,9 +43,9 @@ async function bootstrap() {
     }),
   );
 
-  // Prefix REST routes with /api (webhooks can be reached at both /webhooks and /api/webhooks)
+  // Prefix REST routes with /api (only the public Shopify webhook endpoint is excluded for direct URL)
   app.setGlobalPrefix('api', {
-    exclude: ['webhooks/(.*)', 'health'],
+    exclude: ['webhooks/shopify', 'health'],
   });
 
   await app.listen(port);

@@ -109,7 +109,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ isOpen, onCl
             </div>
             <div>
               <h2 className="text-lg font-bold">Create Order in Shopify</h2>
-              <p className="text-xs text-slate-400">Synchronizes instantly with PostgreSQL</p>
+              {/* <p className="text-xs text-slate-400">Synchronizes instantly with PostgreSQL</p> */}
             </div>
           </div>
           <button
@@ -131,7 +131,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ isOpen, onCl
           {/* Customer Section */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Customer Details</h3>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">First Name</label>
                 <input
