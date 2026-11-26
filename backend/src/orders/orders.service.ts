@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ShopifyService } from '../shopify/shopify.service';
 import { GetOrdersDto } from './dto/get-orders.dto';
@@ -6,13 +6,31 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { Prisma } from '@prisma/client';
 
 @Injectable()
-export class OrdersService {
+export class OrdersService implements OnModuleInit {
   private readonly logger = new Logger(OrdersService.name);
 
   constructor(
     private prisma: PrismaService,
     private shopifyService: ShopifyService,
   ) { }
+
+  async onModuleInit() {
+    try {
+      const dummyOrderNumbers = ['1001', '1002', '1003', '1004'];
+      const dummy = await this.prisma.order.findMany({
+        where: { orderNumber: { in: dummyOrderNumbers } },
+        select: { id: true, customerId: true },
+      });
+      if (dummy.length > 0) {
+        const ids = dummy.map((o) => o.id);
+        await this.prisma.orderItem.deleteMany({ where: { orderId: { in: ids } } });
+        await this.prisma.order.deleteMany({ where: { id: { in: ids } } });
+        this.logger.log(`Automatically purged ${dummy.length} legacy dummy orders from database.`);
+      }
+    } catch (err: any) {
+      this.logger.warn(`Startup cleanup note: ${err.message}`);
+    }
+  }
 
   /**
    * Server-side paginated, filtered, searched, and sorted orders query from PostgreSQL

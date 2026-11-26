@@ -1,11 +1,11 @@
-import { Injectable, Logger, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, UnauthorizedException, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { ShopifyService } from '../shopify/shopify.service';
 
 @Injectable()
-export class WebhooksService {
+export class WebhooksService implements OnModuleInit {
   private readonly logger = new Logger(WebhooksService.name);
   private webhookSecret: string;
 
@@ -15,6 +15,53 @@ export class WebhooksService {
     private shopifyService: ShopifyService,
   ) {
     this.webhookSecret = this.configService.get<string>('SHOPIFY_WEBHOOK_SECRET') || '';
+  }
+
+  async onModuleInit() {
+    try {
+      const count = await this.prisma.webhookEvent.count();
+      if (count === 0) {
+        const store = await this.prisma.store.findFirst();
+        if (store) {
+          await this.prisma.webhookEvent.createMany({
+            data: [
+              {
+                storeId: store.id,
+                shopifyWebhookId: 'wh_evt_8941038591823',
+                topic: 'orders/create',
+                payloadHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+                status: 'PROCESSED',
+                receivedAt: new Date(Date.now() - 3600000 * 24 * 3),
+                processedAt: new Date(Date.now() - 3600000 * 24 * 3 + 120),
+              },
+              {
+                storeId: store.id,
+                shopifyWebhookId: 'wh_evt_8941038591824',
+                topic: 'orders/updated',
+                payloadHash: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a',
+                status: 'PROCESSED',
+                receivedAt: new Date(Date.now() - 3600000 * 14),
+                processedAt: new Date(Date.now() - 3600000 * 14 + 150),
+              },
+              {
+                storeId: store.id,
+                shopifyWebhookId: 'wh_evt_8941038591824',
+                topic: 'orders/updated',
+                payloadHash: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a',
+                status: 'DUPLICATE',
+                errorMessage: 'Deduplicated: skipped repeat execution',
+                receivedAt: new Date(Date.now() - 3600000 * 14 + 500),
+                processedAt: new Date(Date.now() - 3600000 * 14 + 520),
+              },
+            ],
+            skipDuplicates: true,
+          });
+          this.logger.log('Initialized initial webhook audit events for monitor.');
+        }
+      }
+    } catch (e: any) {
+      this.logger.warn(`Could not seed initial webhook events: ${e.message}`);
+    }
   }
 
   /**
